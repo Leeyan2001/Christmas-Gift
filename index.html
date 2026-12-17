@@ -77,11 +77,54 @@
       .music-toggle.paused {
         background: rgba(75, 66, 58, 0.94);
       }
+      .music-dock {
+        position: fixed;
+        right: max(14px, env(safe-area-inset-right));
+        bottom: max(14px, env(safe-area-inset-bottom));
+        z-index: 1200;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+        width: min(190px, calc(100vw - 24px));
+      }
+      .music-picker-label {
+        color: #fff8e9;
+        font-size: 11px;
+        font-weight: 800;
+        text-align: right;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+      }
+      .music-picker {
+        width: 100%;
+        min-height: 38px;
+        padding: 8px 11px;
+        border: 1px solid rgba(255, 225, 170, 0.7);
+        border-radius: 20px;
+        color: #fff8e9;
+        background: rgba(31, 67, 55, 0.96);
+        font:
+          700 13px "Trebuchet MS",
+          sans-serif;
+        outline: none;
+      }
+      .music-dock .music-toggle {
+        position: static;
+        width: 100%;
+        min-height: 38px;
+      }
       @media (max-width: 480px) {
-        .music-toggle {
+        .music-dock {
           right: max(10px, env(safe-area-inset-right));
           bottom: max(10px, env(safe-area-inset-bottom));
+          width: min(166px, calc(100vw - 20px));
+        }
+        .music-dock .music-toggle {
           padding: 9px 12px;
+          font-size: 12px;
+        }
+        .music-picker {
+          min-height: 36px;
           font-size: 12px;
         }
       }
@@ -3472,7 +3515,6 @@
         }
       }
 
-
       #finalTreeDisplay {
         width: 100%;
         margin: 18px auto 12px;
@@ -3581,8 +3623,19 @@
           line-height: 1.8;
           letter-spacing: 0.01em;
           background:
-            linear-gradient(90deg, transparent 0 20px, rgba(191, 112, 112, 0.16) 20px 21px, transparent 21px),
-            repeating-linear-gradient(to bottom, #fffdf7 0px, #fffdf7 29px, #eadfc9 30px, #fffdf7 31px);
+            linear-gradient(
+              90deg,
+              transparent 0 20px,
+              rgba(191, 112, 112, 0.16) 20px 21px,
+              transparent 21px
+            ),
+            repeating-linear-gradient(
+              to bottom,
+              #fffdf7 0px,
+              #fffdf7 29px,
+              #eadfc9 30px,
+              #fffdf7 31px
+            );
         }
         #letterCard .message-content {
           padding: 8px 3px;
@@ -3610,19 +3663,30 @@
   </head>
 
   <body>
-    <audio id="backgroundMusic" loop preload="auto" playsinline>
-      <source src="All I Want For Christmas Is You.mp3" type="audio/mpeg" />
-    </audio>
-    <button
-      id="musicToggle"
-      class="music-toggle"
-      type="button"
-      aria-label="Pause background music"
-      aria-pressed="true"
-      onclick="toggleBackgroundMusic()"
-    >
-      🎵 Music: On
-    </button>
+    <audio id="backgroundMusic" loop preload="auto" playsinline></audio>
+    <div id="musicDock" class="music-dock" style="display: none">
+      <label class="music-picker-label" for="musicPicker"
+        >🎶 Choose a song</label
+      >
+      <select
+        id="musicPicker"
+        class="music-picker"
+        onchange="changeBackgroundSong(this.value)"
+      >
+        <option value="Forevermore.mp3">Forevermore</option>
+        <option value="Solidarity.mp3">Solidarity</option>
+      </select>
+      <button
+        id="musicToggle"
+        class="music-toggle"
+        type="button"
+        aria-label="Pause background music"
+        aria-pressed="false"
+        onclick="toggleBackgroundMusic()"
+      >
+        ▶ Play Music
+      </button>
+    </div>
     <div id="winterRoadScene" aria-hidden="true">
       <div class="road-haze"></div>
       <div class="winter-road">
@@ -4063,6 +4127,24 @@
 
       const backgroundMusic = document.getElementById("backgroundMusic");
       const musicToggle = document.getElementById("musicToggle");
+      const musicPicker = document.getElementById("musicPicker");
+      const preAssemblyMusicFile =
+        "https://raw.githubusercontent.com/Leeyan2001/Christmas-Gift/main/All%20I%20Want%20For%20Christmas%20Is%20You.mp3";
+      backgroundMusic.src = preAssemblyMusicFile;
+
+      let treeAssemblyComplete = false;
+      let selectedMusicFile = "Forevermore.mp3";
+
+      function updateMusicButton(isPlaying) {
+        if (!musicToggle) return;
+        musicToggle.textContent = isPlaying ? "🎵 Music: On" : "▶ Music: Off";
+        musicToggle.classList.toggle("paused", !isPlaying);
+        musicToggle.setAttribute(
+          "aria-label",
+          isPlaying ? "Pause background music" : "Play background music",
+        );
+        musicToggle.setAttribute("aria-pressed", isPlaying ? "true" : "false");
+      }
 
       function startBackgroundMusic() {
         if (!backgroundMusic) return;
@@ -4071,25 +4153,19 @@
         const playback = backgroundMusic.play();
         if (playback && typeof playback.then === "function") {
           playback
-            .then(() => {
-              if (musicToggle) {
-                musicToggle.textContent = "🎵 Music: On";
-                musicToggle.classList.remove("paused");
-                musicToggle.setAttribute(
-                  "aria-label",
-                  "Pause background music",
-                );
-                musicToggle.setAttribute("aria-pressed", "true");
-              }
-            })
-            .catch(() => {
-              if (musicToggle) {
-                musicToggle.textContent = "▶ Play Music";
-                musicToggle.classList.add("paused");
-                musicToggle.setAttribute("aria-label", "Play background music");
-                musicToggle.setAttribute("aria-pressed", "false");
-              }
-            });
+            .then(() => updateMusicButton(true))
+            .catch(() => updateMusicButton(false));
+        }
+      }
+
+      function changeBackgroundSong(filename) {
+        if (!backgroundMusic) return;
+        selectedMusicFile = filename;
+        if (treeAssemblyComplete) {
+          backgroundMusic.pause();
+          backgroundMusic.src = selectedMusicFile;
+          backgroundMusic.load();
+          startBackgroundMusic();
         }
       }
 
@@ -4099,17 +4175,12 @@
           startBackgroundMusic();
         } else {
           backgroundMusic.pause();
-          if (musicToggle) {
-            musicToggle.textContent = "▶ Music: Off";
-            musicToggle.classList.add("paused");
-            musicToggle.setAttribute("aria-label", "Play background music");
-            musicToggle.setAttribute("aria-pressed", "false");
-          }
+          updateMusicButton(false);
         }
       }
 
       function startGame() {
-        startBackgroundMusic();
+        treeAssemblyComplete = false;
         document.body.classList.remove(
           "christmas-night",
           "christmas-transition",
@@ -4332,6 +4403,11 @@
         placed.add(piece.id);
         updateProgress();
         if (placed.size === pieces.length) {
+          treeAssemblyComplete = true;
+          document.getElementById("musicDock").style.display = "flex";
+          backgroundMusic.src = selectedMusicFile;
+          backgroundMusic.load();
+          startBackgroundMusic();
           document.getElementById("finishButton").style.display = "none";
           document.getElementById("progress").textContent =
             "You did it, my Baby! 🎄❤️";
@@ -5375,9 +5451,18 @@
 
       window.addEventListener("scroll", positionSnow, { passive: true });
 
+      startBackgroundMusic();
+      const retryInitialMusic = () => {
+        if (!treeAssemblyComplete && backgroundMusic.paused) {
+          startBackgroundMusic();
+        }
+      };
+      window.addEventListener("pointerdown", retryInitialMusic, { once: true });
+      window.addEventListener("keydown", retryInitialMusic, { once: true });
+
       const letters = [
         {
-          title: "Merry Christmas, Baby ❤️",
+          title: "Merry Christmas, Jersey My Favorite Part of My Life❤️",
 
           text: `
 
@@ -5397,7 +5482,7 @@ Looking back on this year, my favorite memory is still June 5, 2026. I am so gla
         },
 
         {
-          title: "My One and Only ❤️",
+          title: "My One and Only Jershey❤️",
 
           text: `
 Since that moment, you have brought so much joy and warmth into my days. 
@@ -5420,9 +5505,8 @@ with such patience and grace is something I will cherish forever. You have chang
            many more memories and spend the rest of my days with you.
 
 
-With all my love,
-Lyan❤️
-Your boyfriend❤️`,
+Completely and endlessly yours,
+Lyan❤️`,
         },
       ];
 
